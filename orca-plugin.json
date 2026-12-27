@@ -1,0 +1,28 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "publisher": "gomez5757",
+  "license": "MIT",
+  "repository": "https://github.com/gomez5757/orca-plugin-documentos",
+  "id": "documentos",
+  "name": "Document Viewer",
+  "version": "1.0.0",
+  "description": "Open and view multiple PDF documents side-by-side as tabs directly in Orca's right sidebar. No external dependencies required.",
+  "engines": {
+    "orca": ">=1.4.300"
+  },
+  "execution": "sandboxed-ui",
+  "pluginApi": 1,
+  "capabilities": [],
+  "contributes": {
+    "panels": [
+      {
+        "id": "documentos",
+        "title": "Documents",
+        "icon": "file-text",
+        "entry": "panel.html",
+        "ui": "html"
+      }
+    ]
+  }
+}

@@ -1,0 +1,1244 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Document Viewer</title>
+  <style>
+    :root {
+      --dv-bg: #111317;
+      --dv-fg: #e6e8ec;
+      --dv-muted: #9aa3b2;
+      --dv-surface: #1b1f26;
+      --dv-surface-elevated: #22262e;
+      --dv-surface-hover: #2b313c;
+      --dv-border: #333a47;
+      --dv-accent: #4c8dff;
+      --dv-accent-fg: #ffffff;
+      --dv-accent-soft: rgba(76, 141, 255, 0.16);
+      --dv-danger: #f06a6a;
+      --dv-danger-soft: rgba(240, 106, 106, 0.14);
+      --dv-warn-bg: rgba(245, 184, 65, 0.12);
+      --dv-warn-border: rgba(245, 184, 65, 0.35);
+      --dv-warn-fg: #f4cd74;
+      --dv-radius: 7px;
+      color-scheme: dark;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --dv-bg: #f6f7f9;
+        --dv-fg: #1a1d24;
+        --dv-muted: #5d6675;
+        --dv-surface: #ffffff;
+        --dv-surface-elevated: #eef0f4;
+        --dv-surface-hover: #e2e6ed;
+        --dv-border: #d0d6e0;
+        --dv-accent: #2563eb;
+        --dv-accent-fg: #ffffff;
+        --dv-accent-soft: rgba(37, 99, 235, 0.12);
+        --dv-danger: #c62828;
+        --dv-danger-soft: rgba(198, 40, 40, 0.1);
+        --dv-warn-bg: rgba(217, 119, 6, 0.1);
+        --dv-warn-border: rgba(217, 119, 6, 0.32);
+        --dv-warn-fg: #92400e;
+        color-scheme: light;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    body {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: var(--orca-bg, var(--dv-bg));
+      color: var(--orca-fg, var(--dv-fg));
+      font: 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    button,
+    a.btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1;
+      color: var(--orca-fg, var(--dv-fg));
+      background: var(--orca-surface-elevated, var(--dv-surface-elevated));
+      border: 1px solid var(--orca-border, var(--dv-border));
+      border-radius: var(--dv-radius);
+      padding: 6px 10px;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+    }
+
+    button:hover:not(:disabled),
+    a.btn:hover {
+      background: var(--dv-surface-hover);
+      border-color: var(--dv-accent);
+    }
+
+    button:focus-visible,
+    a.btn:focus-visible,
+    .tab:focus-visible {
+      outline: 2px solid var(--dv-accent);
+      outline-offset: 1px;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: var(--dv-accent);
+      border-color: var(--dv-accent);
+      color: var(--dv-accent-fg);
+    }
+
+    button.primary:hover:not(:disabled) {
+      filter: brightness(1.08);
+      background: var(--dv-accent);
+    }
+
+    button.ghost-danger:hover:not(:disabled) {
+      color: var(--dv-danger);
+      border-color: var(--dv-danger);
+      background: var(--dv-danger-soft);
+    }
+
+    button.active {
+      background: var(--dv-accent-soft);
+      border-color: var(--dv-accent);
+      color: var(--dv-accent);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--orca-border, var(--dv-border));
+      background: var(--orca-bg, var(--dv-bg));
+      flex-shrink: 0;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .topbar-count {
+      font-size: 11px;
+      color: var(--dv-muted);
+      margin-left: auto;
+    }
+
+    .status-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      border-bottom: 1px solid var(--dv-warn-border);
+      background: var(--dv-warn-bg);
+      color: var(--dv-warn-fg);
+      flex-shrink: 0;
+    }
+
+    .status-banner.error {
+      background: var(--dv-danger-soft);
+      border-bottom-color: var(--dv-danger);
+      color: var(--dv-danger);
+    }
+
+    .status-banner[hidden] {
+      display: none;
+    }
+
+    .status-close {
+      padding: 2px 6px;
+      border: none;
+      background: transparent;
+      color: inherit;
+      font-size: 14px;
+    }
+
+    .status-close:hover:not(:disabled) {
+      background: transparent;
+      opacity: 0.75;
+    }
+
+    .tabbar {
+      display: flex;
+      align-items: stretch;
+      gap: 4px;
+      padding: 6px 10px 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      border-bottom: 1px solid var(--orca-border, var(--dv-border));
+      background: var(--orca-bg, var(--dv-bg));
+      flex-shrink: 0;
+      scrollbar-width: thin;
+    }
+
+    .tabbar[hidden] {
+      display: none;
+    }
+
+    .tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 210px;
+      min-width: 0;
+      padding: 6px 8px;
+      border: 1px solid var(--orca-border, var(--dv-border));
+      border-bottom: none;
+      border-radius: 7px 7px 0 0;
+      background: var(--orca-surface-elevated, var(--dv-surface-elevated));
+      color: var(--dv-muted);
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+      flex-shrink: 0;
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+
+    .tab:hover {
+      color: var(--orca-fg, var(--dv-fg));
+      background: var(--dv-surface-hover);
+    }
+
+    .tab.active {
+      color: var(--orca-fg, var(--dv-fg));
+      background: var(--dv-surface);
+      border-color: var(--dv-accent);
+      box-shadow: inset 0 2px 0 var(--dv-accent);
+      font-weight: 600;
+    }
+
+    .tab-badge {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 2px 4px;
+      border-radius: 4px;
+      background: var(--dv-accent-soft);
+      color: var(--dv-accent);
+      flex-shrink: 0;
+    }
+
+    .tab-badge.img {
+      background: rgba(16, 185, 129, 0.16);
+      color: #10b981;
+    }
+
+    .tab-badge.text {
+      background: rgba(168, 85, 247, 0.16);
+      color: #a855f7;
+    }
+
+    .tab-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .tab-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--dv-muted);
+      font-size: 14px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .tab-close:hover:not(:disabled) {
+      color: var(--dv-danger);
+      background: var(--dv-danger-soft);
+      border-color: transparent;
+    }
+
+    .workspace {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--dv-surface);
+    }
+
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px 18px;
+      gap: 12px;
+      background: var(--orca-bg, var(--dv-bg));
+      overflow: auto;
+    }
+
+    .empty-state[hidden] {
+      display: none;
+    }
+
+    .empty-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      border: 1px solid var(--orca-border, var(--dv-border));
+      background: var(--orca-surface-elevated, var(--dv-surface-elevated));
+      color: var(--dv-accent);
+    }
+
+    .empty-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .empty-desc {
+      margin: 0;
+      max-width: 280px;
+      font-size: 12px;
+      color: var(--dv-muted);
+    }
+
+    .empty-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .empty-formats {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .format-chip {
+      font-size: 11px;
+      color: var(--dv-muted);
+      border: 1px solid var(--orca-border, var(--dv-border));
+      background: var(--orca-surface-elevated, var(--dv-surface-elevated));
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+
+    .doc-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--orca-border, var(--dv-border));
+      background: var(--orca-surface-elevated, var(--dv-surface-elevated));
+      flex-shrink: 0;
+    }
+
+    .doc-toolbar[hidden] {
+      display: none;
+    }
+
+    .doc-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .doc-title {
+      font-size: 12px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .doc-size {
+      font-size: 11px;
+      color: var(--dv-muted);
+      flex-shrink: 0;
+    }
+
+    .doc-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .pdf-notice {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 5px 10px;
+      font-size: 11px;
+      border-bottom: 1px solid var(--orca-border, var(--dv-border));
+      background: var(--orca-bg, var(--dv-bg));
+      color: var(--dv-muted);
+      flex-shrink: 0;
+    }
+
+    .pdf-notice[hidden] {
+      display: none;
+    }
+
+    .pdf-notice-links {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pdf-notice a {
+      color: var(--dv-accent);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .pdf-notice a:hover {
+      text-decoration: underline;
+    }
+
+    .viewer-host {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--dv-surface);
+    }
+
+    .viewer-host[hidden] {
+      display: none;
+    }
+
+    .pdf-frame {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #ffffff;
+    }
+
+    .pdf-fallback {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 10px;
+      color: var(--dv-muted);
+    }
+
+    .pdf-fallback h3 {
+      margin: 0;
+      color: var(--orca-fg, var(--dv-fg));
+      font-size: 14px;
+    }
+
+    .pdf-fallback p {
+      margin: 0;
+      max-width: 300px;
+      font-size: 12px;
+    }
+
+    .image-stage {
+      flex: 1;
+      overflow: auto;
+      padding: 12px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      background: var(--orca-bg, var(--dv-bg));
+    }
+
+    .image-stage img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      border-radius: 4px;
+      border: 1px solid var(--orca-border, var(--dv-border));
+      background: #ffffff;
+      cursor: zoom-in;
+    }
+
+    .image-stage.zoomed {
+      justify-content: flex-start;
+    }
+
+    .image-stage.zoomed img {
+      max-width: none;
+      width: 200%;
+      cursor: zoom-out;
+    }
+
+    .text-stage {
+      flex: 1;
+      overflow: auto;
+      margin: 0;
+      padding: 14px;
+      background: var(--orca-bg, var(--dv-bg));
+      color: var(--orca-fg, var(--dv-fg));
+      font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      white-space: pre;
+      tab-size: 2;
+    }
+
+    .text-stage.wrapped {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .drop-overlay {
+      position: fixed;
+      inset: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 2px dashed var(--dv-accent);
+      border-radius: 12px;
+      background: rgba(17, 19, 23, 0.86);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    @media (prefers-color-scheme: light) {
+      .drop-overlay {
+        background: rgba(246, 247, 249, 0.9);
+        color: #1a1d24;
+      }
+    }
+
+    .drop-overlay[hidden] {
+      display: none;
+    }
+
+    .drop-overlay small {
+      font-size: 12px;
+      font-weight: 400;
+      opacity: 0.8;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  </style>
+</head>
+<body>
+  <input id="pdf-input" type="file" accept=".pdf,application/pdf" multiple hidden>
+  <input id="file-input" type="file" accept=".pdf,application/pdf,.png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml,.txt,.md,.markdown,.log,.csv,.json,text/plain,text/markdown,application/json,text/csv" multiple hidden>
+
+  <header class="topbar">
+    <div class="topbar-actions">
+      <button id="btn-open-pdf" type="button" class="primary" title="Open one or more PDF files">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+          <line x1="12" y1="18" x2="12" y2="12"></line>
+          <line x1="9" y1="15" x2="15" y2="15"></line>
+        </svg>
+        <span>Open PDF</span>
+      </button>
+      <button id="btn-open-file" type="button" title="Open PDF, image, or text/Markdown files">
+        <span>Open file</span>
+      </button>
+      <button id="btn-clear-all" type="button" class="ghost-danger" disabled title="Close all open tabs">
+        <span>Clear all</span>
+      </button>
+    </div>
+    <span id="doc-count" class="topbar-count" aria-live="polite">0 open</span>
+  </header>
+
+  <div id="status-banner" class="status-banner" role="status" hidden>
+    <span id="status-text"></span>
+    <button id="status-dismiss" type="button" class="status-close" aria-label="Dismiss message">&times;</button>
+  </div>
+
+  <nav id="tabbar" class="tabbar" role="tablist" aria-label="Open documents" hidden></nav>
+
+  <main class="workspace">
+    <section id="empty-state" class="empty-state">
+      <div class="empty-icon" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+          <line x1="16" y1="13" x2="8" y2="13"></line>
+          <line x1="16" y1="17" x2="8" y2="17"></line>
+          <polyline points="10 9 9 9 8 9"></polyline>
+        </svg>
+      </div>
+      <h1 class="empty-title">No documents open</h1>
+      <p class="empty-desc">Select PDFs, images, or text/Markdown files, or drag and drop them anywhere in this panel. Everything stays local in your browser view.</p>
+      <div class="empty-actions">
+        <button id="btn-empty-open-pdf" type="button" class="primary">Open PDF</button>
+        <button id="btn-empty-open-file" type="button">Open file</button>
+      </div>
+      <div class="empty-formats" aria-label="Supported formats">
+        <span class="format-chip">PDF</span>
+        <span class="format-chip">PNG / JPEG / WebP / SVG</span>
+        <span class="format-chip">TXT / MD / JSON / CSV</span>
+      </div>
+    </section>
+
+    <div id="doc-toolbar" class="doc-toolbar" hidden>
+      <div class="doc-meta">
+        <span id="active-title" class="doc-title"></span>
+        <span id="active-size" class="doc-size"></span>
+      </div>
+      <div class="doc-actions">
+        <button id="btn-toggle-zoom" type="button" hidden>Zoom 200%</button>
+        <button id="btn-toggle-wrap" type="button" class="active" hidden>Wrap</button>
+        <a id="link-open-external" class="btn" target="_blank" rel="noopener noreferrer">Open in new tab</a>
+        <a id="link-download" class="btn">Download</a>
+      </div>
+    </div>
+
+    <div id="pdf-notice" class="pdf-notice" hidden>
+      <span>If the embedded PDF preview is blank or blocked by this webview:</span>
+      <span class="pdf-notice-links">
+        <a id="notice-open" target="_blank" rel="noopener noreferrer">Open in new tab</a>
+        <a id="notice-download">Download</a>
+      </span>
+    </div>
+
+    <div id="viewer-host" class="viewer-host" hidden></div>
+  </main>
+
+  <div id="drop-overlay" class="drop-overlay" hidden>
+    <span>Drop files to open</span>
+    <small>PDF, PNG, JPEG, WebP, SVG, TXT, Markdown</small>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var MAX_TEXT_BYTES = 5 * 1024 * 1024; // 5 MB safety cap for inline text rendering
+      var IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "webp", "svg"];
+      var TEXT_EXTENSIONS = ["txt", "md", "markdown", "log", "csv", "json"];
+
+      /** @type {Array<{id: string, key: string, name: string, size: number, type: string, kind: "pdf"|"image"|"text", badge: string, url: string, textContent: string|null, zoomed: boolean, wrapped: boolean, pdfError: boolean, element: HTMLElement|null}>} */
+      var docs = [];
+      var activeId = null;
+      var idCounter = 0;
+      var dragDepth = 0;
+      var statusTimer = null;
+
+      var pdfInput = document.getElementById("pdf-input");
+      var fileInput = document.getElementById("file-input");
+      var btnOpenPdf = document.getElementById("btn-open-pdf");
+      var btnOpenFile = document.getElementById("btn-open-file");
+      var btnEmptyOpenPdf = document.getElementById("btn-empty-open-pdf");
+      var btnEmptyOpenFile = document.getElementById("btn-empty-open-file");
+      var btnClearAll = document.getElementById("btn-clear-all");
+      var docCount = document.getElementById("doc-count");
+      var statusBanner = document.getElementById("status-banner");
+      var statusText = document.getElementById("status-text");
+      var statusDismiss = document.getElementById("status-dismiss");
+      var tabbar = document.getElementById("tabbar");
+      var emptyState = document.getElementById("empty-state");
+      var docToolbar = document.getElementById("doc-toolbar");
+      var activeTitle = document.getElementById("active-title");
+      var activeSize = document.getElementById("active-size");
+      var btnToggleZoom = document.getElementById("btn-toggle-zoom");
+      var btnToggleWrap = document.getElementById("btn-toggle-wrap");
+      var linkOpenExternal = document.getElementById("link-open-external");
+      var linkDownload = document.getElementById("link-download");
+      var pdfNotice = document.getElementById("pdf-notice");
+      var noticeOpen = document.getElementById("notice-open");
+      var noticeDownload = document.getElementById("notice-download");
+      var viewerHost = document.getElementById("viewer-host");
+      var dropOverlay = document.getElementById("drop-overlay");
+
+      function getExtension(filename) {
+        var idx = filename.lastIndexOf(".");
+        if (idx === -1 || idx === filename.length - 1) {
+          return "";
+        }
+        return filename.slice(idx + 1).toLowerCase();
+      }
+
+      function classifyFile(file) {
+        var mime = (file.type || "").toLowerCase();
+        var ext = getExtension(file.name || "");
+
+        if (mime === "application/pdf" || ext === "pdf") {
+          return { kind: "pdf", badge: "PDF" };
+        }
+        if (
+          mime === "image/png" ||
+          mime === "image/jpeg" ||
+          mime === "image/webp" ||
+          mime === "image/svg+xml" ||
+          IMAGE_EXTENSIONS.indexOf(ext) !== -1
+        ) {
+          return { kind: "image", badge: ext ? ext.toUpperCase().slice(0, 4) : "IMG" };
+        }
+        if (
+          mime === "text/plain" ||
+          mime === "text/markdown" ||
+          mime === "text/csv" ||
+          mime === "application/json" ||
+          TEXT_EXTENSIONS.indexOf(ext) !== -1
+        ) {
+          var badge = "TXT";
+          if (ext === "md" || ext === "markdown") {
+            badge = "MD";
+          } else if (ext === "json") {
+            badge = "JSON";
+          } else if (ext === "csv") {
+            badge = "CSV";
+          } else if (ext === "log") {
+            badge = "LOG";
+          }
+          return { kind: "text", badge: badge };
+        }
+        return null;
+      }
+
+      function formatBytes(bytes) {
+        if (!Number.isFinite(bytes) || bytes < 0) {
+          return "";
+        }
+        if (bytes < 1024) {
+          return bytes + " B";
+        }
+        if (bytes < 1024 * 1024) {
+          return (bytes / 1024).toFixed(1) + " KB";
+        }
+        return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+      }
+
+      function showStatus(message, isError) {
+        if (statusTimer !== null) {
+          window.clearTimeout(statusTimer);
+          statusTimer = null;
+        }
+        statusText.textContent = message;
+        statusBanner.classList.toggle("error", Boolean(isError));
+        statusBanner.hidden = false;
+        if (!isError) {
+          statusTimer = window.setTimeout(function () {
+            statusBanner.hidden = true;
+            statusTimer = null;
+          }, 5000);
+        }
+      }
+
+      function hideStatus() {
+        if (statusTimer !== null) {
+          window.clearTimeout(statusTimer);
+          statusTimer = null;
+        }
+        statusBanner.hidden = true;
+      }
+
+      function getDocById(id) {
+        for (var i = 0; i < docs.length; i += 1) {
+          if (docs[i].id === id) {
+            return docs[i];
+          }
+        }
+        return null;
+      }
+
+      function buildFileKey(file) {
+        return [file.name || "", file.size || 0, file.lastModified || 0].join("::");
+      }
+
+      function revokeDoc(doc) {
+        if (doc.url) {
+          try {
+            URL.revokeObjectURL(doc.url);
+          } catch (_err) {
+            // Ignore revoke errors during teardown.
+          }
+          doc.url = "";
+        }
+        doc.textContent = null;
+        doc.element = null;
+      }
+
+      function createPdfFallback(doc) {
+        var box = document.createElement("div");
+        box.className = "pdf-fallback";
+
+        var heading = document.createElement("h3");
+        heading.textContent = "Embedded PDF preview unavailable";
+
+        var body = document.createElement("p");
+        body.textContent = "This webview restricted inline PDF rendering for " + doc.name + ". Use one of the options below to view or save it.";
+
+        var actions = document.createElement("div");
+        actions.className = "empty-actions";
+
+        var openLink = document.createElement("a");
+        openLink.className = "btn";
+        openLink.href = doc.url;
+        openLink.target = "_blank";
+        openLink.rel = "noopener noreferrer";
+        openLink.textContent = "Open in new tab";
+
+        var downloadLink = document.createElement("a");
+        downloadLink.className = "btn";
+        downloadLink.href = doc.url;
+        downloadLink.download = doc.name;
+        downloadLink.textContent = "Download";
+
+        actions.appendChild(openLink);
+        actions.appendChild(downloadLink);
+        box.appendChild(heading);
+        box.appendChild(body);
+        box.appendChild(actions);
+        return box;
+      }
+
+      function renderViewer(doc) {
+        while (viewerHost.firstChild) {
+          viewerHost.removeChild(viewerHost.firstChild);
+        }
+
+        if (!doc) {
+          viewerHost.hidden = true;
+          docToolbar.hidden = true;
+          pdfNotice.hidden = true;
+          emptyState.hidden = false;
+          return;
+        }
+
+        emptyState.hidden = true;
+        docToolbar.hidden = false;
+        viewerHost.hidden = false;
+
+        activeTitle.textContent = doc.name;
+        activeTitle.title = doc.name;
+        activeSize.textContent = formatBytes(doc.size);
+
+        linkOpenExternal.href = doc.url;
+        linkDownload.href = doc.url;
+        linkDownload.download = doc.name;
+
+        btnToggleZoom.hidden = doc.kind !== "image";
+        btnToggleWrap.hidden = doc.kind !== "text";
+        pdfNotice.hidden = doc.kind !== "pdf";
+
+        if (doc.kind === "pdf") {
+          noticeOpen.href = doc.url;
+          noticeDownload.href = doc.url;
+          noticeDownload.download = doc.name;
+
+          if (doc.pdfError) {
+            viewerHost.appendChild(createPdfFallback(doc));
+            return;
+          }
+
+          if (!doc.element) {
+            var frame = document.createElement("iframe");
+            frame.className = "pdf-frame";
+            frame.title = doc.name;
+            frame.src = doc.url;
+            frame.addEventListener("error", function () {
+              doc.pdfError = true;
+              if (activeId === doc.id) {
+                renderViewer(doc);
+              }
+            });
+            doc.element = frame;
+          }
+          viewerHost.appendChild(doc.element);
+          return;
+        }
+
+        if (doc.kind === "image") {
+          btnToggleZoom.textContent = doc.zoomed ? "Fit width" : "Zoom 200%";
+          btnToggleZoom.classList.toggle("active", doc.zoomed);
+
+          var stage = document.createElement("div");
+          stage.className = doc.zoomed ? "image-stage zoomed" : "image-stage";
+
+          var img = document.createElement("img");
+          img.src = doc.url;
+          img.alt = doc.name;
+          img.addEventListener("click", function () {
+            doc.zoomed = !doc.zoomed;
+            stage.classList.toggle("zoomed", doc.zoomed);
+            btnToggleZoom.textContent = doc.zoomed ? "Fit width" : "Zoom 200%";
+            btnToggleZoom.classList.toggle("active", doc.zoomed);
+          });
+
+          stage.appendChild(img);
+          viewerHost.appendChild(stage);
+          return;
+        }
+
+        // Plain text / Markdown rendered strictly via textContent
+        btnToggleWrap.classList.toggle("active", doc.wrapped);
+        var pre = document.createElement("pre");
+        pre.className = doc.wrapped ? "text-stage wrapped" : "text-stage";
+        pre.textContent = doc.textContent === null ? "" : doc.textContent;
+        viewerHost.appendChild(pre);
+      }
+
+      function renderTabs() {
+        while (tabbar.firstChild) {
+          tabbar.removeChild(tabbar.firstChild);
+        }
+
+        var count = docs.length;
+        docCount.textContent = count === 1 ? "1 open" : count + " open";
+        btnClearAll.disabled = count === 0;
+        tabbar.hidden = count === 0;
+
+        docs.forEach(function (doc) {
+          var tab = document.createElement("div");
+          tab.className = doc.id === activeId ? "tab active" : "tab";
+          tab.setAttribute("role", "tab");
+          tab.setAttribute("aria-selected", doc.id === activeId ? "true" : "false");
+          tab.setAttribute("tabindex", doc.id === activeId ? "0" : "-1");
+          tab.title = doc.name;
+          tab.dataset.docId = doc.id;
+
+          var badge = document.createElement("span");
+          badge.className = "tab-badge " + doc.kind;
+          badge.textContent = doc.badge;
+
+          var nameSpan = document.createElement("span");
+          nameSpan.className = "tab-name";
+          nameSpan.textContent = doc.name;
+
+          var closeBtn = document.createElement("button");
+          closeBtn.type = "button";
+          closeBtn.className = "tab-close";
+          closeBtn.setAttribute("aria-label", "Close " + doc.name);
+          closeBtn.title = "Close tab";
+          closeBtn.textContent = "\u00d7";
+          closeBtn.addEventListener("click", function (event) {
+            event.stopPropagation();
+            closeDoc(doc.id);
+          });
+
+          tab.addEventListener("click", function () {
+            selectDoc(doc.id);
+          });
+
+          tab.addEventListener("keydown", function (event) {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              selectDoc(doc.id);
+            } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+              event.preventDefault();
+              var idx = docs.indexOf(doc);
+              if (idx === -1 || docs.length < 2) {
+                return;
+              }
+              var nextIdx = event.key === "ArrowRight"
+                ? (idx + 1) % docs.length
+                : (idx - 1 + docs.length) % docs.length;
+              selectDoc(docs[nextIdx].id);
+              var nextTab = tabbar.children[nextIdx];
+              if (nextTab && typeof nextTab.focus === "function") {
+                nextTab.focus();
+              }
+            }
+          });
+
+          tab.appendChild(badge);
+          tab.appendChild(nameSpan);
+          tab.appendChild(closeBtn);
+          tabbar.appendChild(tab);
+        });
+
+        var activeTab = tabbar.querySelector(".tab.active");
+        if (activeTab && typeof activeTab.scrollIntoView === "function") {
+          activeTab.scrollIntoView({ block: "nearest", inline: "nearest" });
+        }
+      }
+
+      function render() {
+        renderTabs();
+        renderViewer(getDocById(activeId));
+      }
+
+      function selectDoc(id) {
+        if (activeId === id) {
+          return;
+        }
+        activeId = id;
+        render();
+      }
+
+      function closeDoc(id) {
+        var idx = -1;
+        for (var i = 0; i < docs.length; i += 1) {
+          if (docs[i].id === id) {
+            idx = i;
+            break;
+          }
+        }
+        if (idx === -1) {
+          return;
+        }
+
+        var removed = docs.splice(idx, 1)[0];
+        revokeDoc(removed);
+
+        if (activeId === id) {
+          if (docs.length === 0) {
+            activeId = null;
+          } else {
+            var nextIdx = Math.min(idx, docs.length - 1);
+            activeId = docs[nextIdx].id;
+          }
+        }
+
+        render();
+      }
+
+      function clearAllDocs() {
+        while (docs.length > 0) {
+          revokeDoc(docs.pop());
+        }
+        activeId = null;
+        hideStatus();
+        render();
+      }
+
+      function addFiles(fileList) {
+        if (!fileList || fileList.length === 0) {
+          return;
+        }
+
+        var files = Array.prototype.slice.call(fileList);
+        var unsupported = [];
+        var oversized = [];
+        var lastAddedId = null;
+
+        var pending = files.map(function (file) {
+          var meta = classifyFile(file);
+          if (!meta) {
+            unsupported.push(file.name || "unnamed file");
+            return Promise.resolve();
+          }
+
+          var key = buildFileKey(file);
+          for (var i = 0; i < docs.length; i += 1) {
+            if (docs[i].key === key) {
+              lastAddedId = docs[i].id;
+              return Promise.resolve();
+            }
+          }
+
+          if (meta.kind === "text" && file.size > MAX_TEXT_BYTES) {
+            oversized.push(file.name || "unnamed file");
+            return Promise.resolve();
+          }
+
+          var docId = "doc-" + (++idCounter);
+          var url = URL.createObjectURL(file);
+          var doc = {
+            id: docId,
+            key: key,
+            name: file.name || "Untitled document",
+            size: file.size || 0,
+            type: file.type || "",
+            kind: meta.kind,
+            badge: meta.badge,
+            url: url,
+            textContent: null,
+            zoomed: false,
+            wrapped: true,
+            pdfError: false,
+            element: null
+          };
+
+          if (meta.kind === "text") {
+            return file.text().then(function (content) {
+              doc.textContent = content;
+              docs.push(doc);
+              lastAddedId = doc.id;
+            }).catch(function () {
+              revokeDoc(doc);
+              unsupported.push(file.name || "unnamed file");
+            });
+          }
+
+          docs.push(doc);
+          lastAddedId = doc.id;
+          return Promise.resolve();
+        });
+
+        Promise.all(pending).then(function () {
+          if (lastAddedId !== null) {
+            activeId = lastAddedId;
+          }
+          render();
+
+          var messages = [];
+          if (unsupported.length > 0) {
+            messages.push("Unsupported or unreadable: " + unsupported.join(", "));
+          }
+          if (oversized.length > 0) {
+            messages.push("Text file exceeds 5 MB limit: " + oversized.join(", "));
+          }
+          if (messages.length > 0) {
+            showStatus(messages.join(" | "), true);
+          } else {
+            hideStatus();
+          }
+        });
+      }
+
+      btnOpenPdf.addEventListener("click", function () { pdfInput.click(); });
+      btnEmptyOpenPdf.addEventListener("click", function () { pdfInput.click(); });
+      btnOpenFile.addEventListener("click", function () { fileInput.click(); });
+      btnEmptyOpenFile.addEventListener("click", function () { fileInput.click(); });
+      btnClearAll.addEventListener("click", clearAllDocs);
+      statusDismiss.addEventListener("click", hideStatus);
+
+      pdfInput.addEventListener("change", function () {
+        addFiles(pdfInput.files);
+        pdfInput.value = "";
+      });
+
+      fileInput.addEventListener("change", function () {
+        addFiles(fileInput.files);
+        fileInput.value = "";
+      });
+
+      btnToggleZoom.addEventListener("click", function () {
+        var doc = getDocById(activeId);
+        if (!doc || doc.kind !== "image") {
+          return;
+        }
+        doc.zoomed = !doc.zoomed;
+        renderViewer(doc);
+      });
+
+      btnToggleWrap.addEventListener("click", function () {
+        var doc = getDocById(activeId);
+        if (!doc || doc.kind !== "text") {
+          return;
+        }
+        doc.wrapped = !doc.wrapped;
+        renderViewer(doc);
+      });
+
+      function hasFiles(event) {
+        var dt = event.dataTransfer;
+        if (!dt || !dt.types) {
+          return false;
+        }
+        for (var i = 0; i < dt.types.length; i += 1) {
+          if (dt.types[i] === "Files") {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      window.addEventListener("dragenter", function (event) {
+        if (!hasFiles(event)) {
+          return;
+        }
+        event.preventDefault();
+        dragDepth += 1;
+        dropOverlay.hidden = false;
+      });
+
+      window.addEventListener("dragover", function (event) {
+        if (!hasFiles(event)) {
+          return;
+        }
+        event.preventDefault();
+        if (event.dataTransfer) {
+          event.dataTransfer.dropEffect = "copy";
+        }
+      });
+
+      window.addEventListener("dragleave", function (event) {
+        if (!hasFiles(event)) {
+          return;
+        }
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) {
+          dropOverlay.hidden = true;
+        }
+      });
+
+      window.addEventListener("drop", function (event) {
+        event.preventDefault();
+        dragDepth = 0;
+        dropOverlay.hidden = true;
+        if (event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length > 0) {
+          addFiles(event.dataTransfer.files);
+        }
+      });
+
+      window.addEventListener("pagehide", clearAllDocs);
+
+      render();
+    })();
+  </script>
+</body>
+</html>
