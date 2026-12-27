@@ -4,6 +4,10 @@ Standalone, offline-first document viewer plugin for [Orca](https://github.com/s
 
 Rebuilt for `1.0.0` as a pure **`sandboxed-ui`** plugin — **no Python, no PyMuPDF, no `abrir.py`, no shell calls, and zero external dependencies or CDNs.**
 
+## Preview
+
+![Document Viewer preview](assets/preview.png)
+
 ## Features
 
 - **Multi-tab viewing:** Open multiple documents at once, switch tabs with clicks or arrow keys, close individual tabs (`×`), or clear everything with **Clear all**.
