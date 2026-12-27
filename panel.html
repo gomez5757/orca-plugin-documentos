@@ -100,6 +100,7 @@
 
     button:focus-visible,
     a.btn:focus-visible,
+    select:focus-visible,
     .tab:focus-visible {
       outline: 2px solid var(--dv-accent);
       outline-offset: 1px;
@@ -152,10 +153,34 @@
       gap: 6px;
     }
 
+    .topbar-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+
     .topbar-count {
       font-size: 11px;
       color: var(--dv-muted);
-      margin-left: auto;
+      white-space: nowrap;
+    }
+
+    .lang-select {
+      font: inherit;
+      font-size: 11px;
+      line-height: 1;
+      color: var(--orca-fg, var(--dv-fg));
+      background: var(--orca-surface-elevated, var(--dv-surface-elevated));
+      border: 1px solid var(--orca-border, var(--dv-border));
+      border-radius: var(--dv-radius);
+      padding: 4px 6px;
+      cursor: pointer;
+    }
+
+    .lang-select:hover {
+      background: var(--dv-surface-hover);
+      border-color: var(--dv-accent);
     }
 
     .status-banner {
@@ -602,16 +627,30 @@
           <line x1="12" y1="18" x2="12" y2="12"></line>
           <line x1="9" y1="15" x2="15" y2="15"></line>
         </svg>
-        <span>Open PDF</span>
+        <span id="label-open-pdf">Open PDF</span>
       </button>
       <button id="btn-open-file" type="button" title="Open PDF, image, or text/Markdown files">
-        <span>Open file</span>
+        <span id="label-open-file">Open file</span>
       </button>
       <button id="btn-clear-all" type="button" class="ghost-danger" disabled title="Close all open tabs">
-        <span>Clear all</span>
+        <span id="label-clear-all">Clear all</span>
       </button>
     </div>
-    <span id="doc-count" class="topbar-count" aria-live="polite">0 open</span>
+    <div class="topbar-meta">
+      <span id="doc-count" class="topbar-count" aria-live="polite">0 open</span>
+      <select id="lang-select" class="lang-select" aria-label="Language" title="Language">
+        <option value="auto">Auto</option>
+        <option value="en">English</option>
+        <option value="zh-CN">简体中文</option>
+        <option value="es">Español</option>
+        <option value="ja">日本語</option>
+        <option value="ko">한국어</option>
+        <option value="pt-BR">Português (BR)</option>
+        <option value="de">Deutsch</option>
+        <option value="fr">Français</option>
+        <option value="ru">Русский</option>
+      </select>
+    </div>
   </header>
 
   <div id="status-banner" class="status-banner" role="status" hidden>
@@ -632,13 +671,13 @@
           <polyline points="10 9 9 9 8 9"></polyline>
         </svg>
       </div>
-      <h1 class="empty-title">No documents open</h1>
-      <p class="empty-desc">Select PDFs, images, or text/Markdown files, or drag and drop them anywhere in this panel. Everything stays local in your browser view.</p>
+      <h1 id="empty-title" class="empty-title">No documents open</h1>
+      <p id="empty-desc" class="empty-desc">Select PDFs, images, or text/Markdown files, or drag and drop them anywhere in this panel. Everything stays local in your browser view.</p>
       <div class="empty-actions">
         <button id="btn-empty-open-pdf" type="button" class="primary">Open PDF</button>
         <button id="btn-empty-open-file" type="button">Open file</button>
       </div>
-      <div class="empty-formats" aria-label="Supported formats">
+      <div id="empty-formats" class="empty-formats" aria-label="Supported formats">
         <span class="format-chip">PDF</span>
         <span class="format-chip">PNG / JPEG / WebP / SVG</span>
         <span class="format-chip">TXT / MD / JSON / CSV</span>
@@ -659,7 +698,7 @@
     </div>
 
     <div id="pdf-notice" class="pdf-notice" hidden>
-      <span>If the embedded PDF preview is blank or blocked by this webview:</span>
+      <span id="pdf-notice-text">If the embedded PDF preview is blank or blocked by this webview:</span>
       <span class="pdf-notice-links">
         <a id="notice-open" target="_blank" rel="noopener noreferrer">Open in new tab</a>
         <a id="notice-download">Download</a>
@@ -670,7 +709,7 @@
   </main>
 
   <div id="drop-overlay" class="drop-overlay" hidden>
-    <span>Drop files to open</span>
+    <span id="drop-title">Drop files to open</span>
     <small>PDF, PNG, JPEG, WebP, SVG, TXT, Markdown</small>
   </div>
 
@@ -681,6 +720,312 @@
       var MAX_TEXT_BYTES = 5 * 1024 * 1024; // 5 MB safety cap for inline text rendering
       var IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "webp", "svg"];
       var TEXT_EXTENSIONS = ["txt", "md", "markdown", "log", "csv", "json"];
+      var LANG_STORAGE_KEY = "documentos-viewer-lang";
+      var SUPPORTED_LANGS = ["en", "zh-CN", "es", "ja", "ko", "pt-BR", "de", "fr", "ru"];
+
+      var I18N = {
+        en: {
+          pageTitle: "Document Viewer",
+          openPdf: "Open PDF",
+          openPdfTitle: "Open one or more PDF files",
+          openFile: "Open file",
+          openFileTitle: "Open PDF, image, or text/Markdown files",
+          clearAll: "Clear all",
+          clearAllTitle: "Close all open tabs",
+          langLabel: "Language",
+          langAuto: "Auto",
+          openCountOne: "1 open",
+          openCountOther: "{n} open",
+          dismissMessage: "Dismiss message",
+          openDocumentsLabel: "Open documents",
+          emptyTitle: "No documents open",
+          emptyDesc: "Select PDFs, images, or text/Markdown files, or drag and drop them anywhere in this panel. Everything stays local in your browser view.",
+          supportedFormatsLabel: "Supported formats",
+          zoom200: "Zoom 200%",
+          fitWidth: "Fit width",
+          wrap: "Wrap",
+          openInNewTab: "Open in new tab",
+          download: "Download",
+          pdfNotice: "If the embedded PDF preview is blank or blocked by this webview:",
+          dropTitle: "Drop files to open",
+          pdfFallbackTitle: "Embedded PDF preview unavailable",
+          pdfFallbackBody: "This webview restricted inline PDF rendering for {name}. Use one of the options below to view or save it.",
+          closeTabNamed: "Close {name}",
+          closeTabTitle: "Close tab",
+          unnamedFile: "unnamed file",
+          untitledDoc: "Untitled document",
+          errUnsupported: "Unsupported or unreadable: {files}",
+          errOversized: "Text file exceeds 5 MB limit: {files}"
+        },
+        "zh-CN": {
+          pageTitle: "文档查看器",
+          openPdf: "打开 PDF",
+          openPdfTitle: "打开一个或多个 PDF 文件",
+          openFile: "打开文件",
+          openFileTitle: "打开 PDF、图片或文本/Markdown 文件",
+          clearAll: "全部清除",
+          clearAllTitle: "关闭所有已打开的标签页",
+          langLabel: "语言",
+          langAuto: "自动",
+          openCountOne: "已打开 1 个",
+          openCountOther: "已打开 {n} 个",
+          dismissMessage: "关闭提示",
+          openDocumentsLabel: "已打开的文档",
+          emptyTitle: "未打开任何文档",
+          emptyDesc: "选择 PDF、图片或文本/Markdown 文件，或将其拖放到此面板的任意位置。所有内容均保留在本地浏览器视图中。",
+          supportedFormatsLabel: "支持的格式",
+          zoom200: "缩放 200%",
+          fitWidth: "适应宽度",
+          wrap: "自动换行",
+          openInNewTab: "在新标签页中打开",
+          download: "下载",
+          pdfNotice: "如果内嵌 PDF 预览为空白或被此视图拦截：",
+          dropTitle: "拖放文件以打开",
+          pdfFallbackTitle: "内嵌 PDF 预览不可用",
+          pdfFallbackBody: "此视图限制了 {name} 的内嵌 PDF 渲染。请使用以下选项查看或保存。",
+          closeTabNamed: "关闭 {name}",
+          closeTabTitle: "关闭标签页",
+          unnamedFile: "未命名文件",
+          untitledDoc: "未命名文档",
+          errUnsupported: "不支持或无法读取：{files}",
+          errOversized: "文本文件超过 5 MB 限制：{files}"
+        },
+        es: {
+          pageTitle: "Visor de documentos",
+          openPdf: "Abrir PDF",
+          openPdfTitle: "Abrir uno o varios archivos PDF",
+          openFile: "Abrir archivo",
+          openFileTitle: "Abrir archivos PDF, imagen o texto/Markdown",
+          clearAll: "Cerrar todo",
+          clearAllTitle: "Cerrar todas las pestañas abiertas",
+          langLabel: "Idioma",
+          langAuto: "Auto",
+          openCountOne: "1 abierto",
+          openCountOther: "{n} abiertos",
+          dismissMessage: "Cerrar aviso",
+          openDocumentsLabel: "Documentos abiertos",
+          emptyTitle: "No hay documentos abiertos",
+          emptyDesc: "Selecciona PDF, imágenes o archivos de texto/Markdown, o arrástralos y suéltalos en cualquier parte de este panel. Todo se queda en local en tu vista del navegador.",
+          supportedFormatsLabel: "Formatos compatibles",
+          zoom200: "Zoom 200%",
+          fitWidth: "Ajustar ancho",
+          wrap: "Ajuste",
+          openInNewTab: "Abrir en pestaña nueva",
+          download: "Descargar",
+          pdfNotice: "Si la vista previa integrada del PDF aparece en blanco o bloqueada:",
+          dropTitle: "Suelta archivos para abrir",
+          pdfFallbackTitle: "Vista previa integrada de PDF no disponible",
+          pdfFallbackBody: "Esta vista web restringió la renderización integrada de PDF para {name}. Usa una de las opciones de abajo para verlo o guardarlo.",
+          closeTabNamed: "Cerrar {name}",
+          closeTabTitle: "Cerrar pestaña",
+          unnamedFile: "archivo sin nombre",
+          untitledDoc: "Documento sin título",
+          errUnsupported: "No compatible o ilegible: {files}",
+          errOversized: "El archivo de texto supera el límite de 5 MB: {files}"
+        },
+        ja: {
+          pageTitle: "ドキュメントビューアー",
+          openPdf: "PDF を開く",
+          openPdfTitle: "1 つ以上の PDF ファイルを開く",
+          openFile: "ファイルを開く",
+          openFileTitle: "PDF、画像、またはテキスト/Markdown ファイルを開く",
+          clearAll: "すべて閉じる",
+          clearAllTitle: "開いているタブをすべて閉じる",
+          langLabel: "言語",
+          langAuto: "自動",
+          openCountOne: "1 件表示中",
+          openCountOther: "{n} 件表示中",
+          dismissMessage: "メッセージを閉じる",
+          openDocumentsLabel: "開いているドキュメント",
+          emptyTitle: "開いているドキュメントはありません",
+          emptyDesc: "PDF、画像、テキスト/Markdown ファイルを選択するか、このパネルの任意の場所にドラッグ＆ドロップしてください。すべてローカルのブラウザービュー内で処理されます。",
+          supportedFormatsLabel: "対応形式",
+          zoom200: "拡大 200%",
+          fitWidth: "幅に合わせる",
+          wrap: "折り返し",
+          openInNewTab: "新しいタブで開く",
+          download: "ダウンロード",
+          pdfNotice: "埋め込み PDF プレビューが空白またはブロックされている場合：",
+          dropTitle: "ファイルをドロップして開く",
+          pdfFallbackTitle: "埋め込み PDF プレビューを利用できません",
+          pdfFallbackBody: "このウェブビューでは {name} のインライン PDF 表示が制限されています。下のオプションで表示または保存してください。",
+          closeTabNamed: "{name} を閉じる",
+          closeTabTitle: "タブを閉じる",
+          unnamedFile: "名称未設定ファイル",
+          untitledDoc: "無題のドキュメント",
+          errUnsupported: "非対応または読み取り不可：{files}",
+          errOversized: "テキストファイルが 5 MB の上限を超えています：{files}"
+        },
+        ko: {
+          pageTitle: "문서 뷰어",
+          openPdf: "PDF 열기",
+          openPdfTitle: "하나 이상의 PDF 파일 열기",
+          openFile: "파일 열기",
+          openFileTitle: "PDF, 이미지 또는 텍스트/Markdown 파일 열기",
+          clearAll: "모두 닫기",
+          clearAllTitle: "열린 모든 탭 닫기",
+          langLabel: "언어",
+          langAuto: "자동",
+          openCountOne: "1개 열림",
+          openCountOther: "{n}개 열림",
+          dismissMessage: "메시지 닫기",
+          openDocumentsLabel: "열린 문서",
+          emptyTitle: "열린 문서 없음",
+          emptyDesc: "PDF, 이미지 또는 텍스트/Markdown 파일을 선택하거나 이 패널의 아무 곳에나 끌어다 놓으세요. 모든 내용은 브라우저 뷰 내 로컬에 유지됩니다.",
+          supportedFormatsLabel: "지원 형식",
+          zoom200: "확대 200%",
+          fitWidth: "너비 맞춤",
+          wrap: "줄 바꿈",
+          openInNewTab: "새 탭에서 열기",
+          download: "다운로드",
+          pdfNotice: "내장 PDF 미리보기가 비어 있거나 차단된 경우:",
+          dropTitle: "파일을 놓아 열기",
+          pdfFallbackTitle: "내장 PDF 미리보기를 사용할 수 없음",
+          pdfFallbackBody: "이 웹뷰에서 {name}의 인라인 PDF 렌더링을 제한했습니다. 아래 옵션 중 하나로 보거나 저장하세요.",
+          closeTabNamed: "{name} 닫기",
+          closeTabTitle: "탭 닫기",
+          unnamedFile: "이름 없는 파일",
+          untitledDoc: "제목 없는 문서",
+          errUnsupported: "지원되지 않거나 읽을 수 없음: {files}",
+          errOversized: "텍스트 파일이 5 MB 제한을 초과했습니다: {files}"
+        },
+        "pt-BR": {
+          pageTitle: "Visualizador de documentos",
+          openPdf: "Abrir PDF",
+          openPdfTitle: "Abrir um ou mais arquivos PDF",
+          openFile: "Abrir arquivo",
+          openFileTitle: "Abrir arquivos PDF, imagem ou texto/Markdown",
+          clearAll: "Limpar tudo",
+          clearAllTitle: "Fechar todas as abas abertas",
+          langLabel: "Idioma",
+          langAuto: "Auto",
+          openCountOne: "1 aberto",
+          openCountOther: "{n} abertos",
+          dismissMessage: "Fechar mensagem",
+          openDocumentsLabel: "Documentos abertos",
+          emptyTitle: "Nenhum documento aberto",
+          emptyDesc: "Selecione PDFs, imagens ou arquivos de texto/Markdown, ou arraste e solte em qualquer lugar deste painel. Tudo permanece local na visualização do navegador.",
+          supportedFormatsLabel: "Formatos compatíveis",
+          zoom200: "Zoom 200%",
+          fitWidth: "Ajustar à largura",
+          wrap: "Quebra",
+          openInNewTab: "Abrir em nova aba",
+          download: "Baixar",
+          pdfNotice: "Se a pré-visualização incorporada do PDF estiver em branco ou bloqueada:",
+          dropTitle: "Solte arquivos para abrir",
+          pdfFallbackTitle: "Pré-visualização incorporada de PDF indisponível",
+          pdfFallbackBody: "Esta visualização web restringiu a renderização de PDF em linha para {name}. Use uma das opções abaixo para visualizar ou salvar.",
+          closeTabNamed: "Fechar {name}",
+          closeTabTitle: "Fechar aba",
+          unnamedFile: "arquivo sem nome",
+          untitledDoc: "Documento sem título",
+          errUnsupported: "Não compatível ou ilegível: {files}",
+          errOversized: "O arquivo de texto excede o limite de 5 MB: {files}"
+        },
+        de: {
+          pageTitle: "Dokumentbetrachter",
+          openPdf: "PDF öffnen",
+          openPdfTitle: "Eine oder mehrere PDF-Dateien öffnen",
+          openFile: "Datei öffnen",
+          openFileTitle: "PDF-, Bild- oder Text-/Markdown-Dateien öffnen",
+          clearAll: "Alle schließen",
+          clearAllTitle: "Alle offenen Tabs schließen",
+          langLabel: "Sprache",
+          langAuto: "Auto",
+          openCountOne: "1 geöffnet",
+          openCountOther: "{n} geöffnet",
+          dismissMessage: "Meldung schließen",
+          openDocumentsLabel: "Geöffnete Dokumente",
+          emptyTitle: "Keine Dokumente geöffnet",
+          emptyDesc: "Wähle PDFs, Bilder oder Text-/Markdown-Dateien aus oder ziehe sie an eine beliebige Stelle in diesem Bereich. Alles bleibt lokal in deiner Browseransicht.",
+          supportedFormatsLabel: "Unterstützte Formate",
+          zoom200: "Zoom 200%",
+          fitWidth: "Breite anpassen",
+          wrap: "Umbruch",
+          openInNewTab: "In neuem Tab öffnen",
+          download: "Herunterladen",
+          pdfNotice: "Falls die eingebettete PDF-Vorschau leer oder blockiert ist:",
+          dropTitle: "Dateien zum Öffnen ablegen",
+          pdfFallbackTitle: "Eingebettete PDF-Vorschau nicht verfügbar",
+          pdfFallbackBody: "Diese Webansicht hat die eingebettete PDF-Darstellung für {name} eingeschränkt. Nutze eine der Optionen unten zum Anzeigen oder Speichern.",
+          closeTabNamed: "{name} schließen",
+          closeTabTitle: "Tab schließen",
+          unnamedFile: "Unbenannte Datei",
+          untitledDoc: "Unbenanntes Dokument",
+          errUnsupported: "Nicht unterstützt oder nicht lesbar: {files}",
+          errOversized: "Textdatei überschreitet das Limit von 5 MB: {files}"
+        },
+        fr: {
+          pageTitle: "Visionneuse de documents",
+          openPdf: "Ouvrir un PDF",
+          openPdfTitle: "Ouvrir un ou plusieurs fichiers PDF",
+          openFile: "Ouvrir un fichier",
+          openFileTitle: "Ouvrir des fichiers PDF, image ou texte/Markdown",
+          clearAll: "Tout fermer",
+          clearAllTitle: "Fermer tous les onglets ouverts",
+          langLabel: "Langue",
+          langAuto: "Auto",
+          openCountOne: "1 ouvert",
+          openCountOther: "{n} ouverts",
+          dismissMessage: "Fermer le message",
+          openDocumentsLabel: "Documents ouverts",
+          emptyTitle: "Aucun document ouvert",
+          emptyDesc: "Sélectionnez des PDF, des images ou des fichiers texte/Markdown, ou glissez-déposez-les n’importe où dans ce panneau. Tout reste local dans votre vue navigateur.",
+          supportedFormatsLabel: "Formats pris en charge",
+          zoom200: "Zoom 200%",
+          fitWidth: "Ajuster à la largeur",
+          wrap: "Retour à la ligne",
+          openInNewTab: "Ouvrir dans un nouvel onglet",
+          download: "Télécharger",
+          pdfNotice: "Si l’aperçu PDF intégré est vide ou bloqué par cette vue web :",
+          dropTitle: "Déposez des fichiers pour les ouvrir",
+          pdfFallbackTitle: "Aperçu PDF intégré indisponible",
+          pdfFallbackBody: "Cette vue web a restreint le rendu PDF intégré pour {name}. Utilisez l’une des options ci-dessous pour l’afficher ou l’enregistrer.",
+          closeTabNamed: "Fermer {name}",
+          closeTabTitle: "Fermer l’onglet",
+          unnamedFile: "fichier sans nom",
+          untitledDoc: "Document sans titre",
+          errUnsupported: "Non pris en charge ou illisible : {files}",
+          errOversized: "Le fichier texte dépasse la limite de 5 Mo : {files}"
+        },
+        ru: {
+          pageTitle: "Просмотрщик документов",
+          openPdf: "Открыть PDF",
+          openPdfTitle: "Открыть один или несколько файлов PDF",
+          openFile: "Открыть файл",
+          openFileTitle: "Открыть PDF, изображения или файлы текста/Markdown",
+          clearAll: "Закрыть все",
+          clearAllTitle: "Закрыть все открытые вкладки",
+          langLabel: "Язык",
+          langAuto: "Авто",
+          openCountOne: "Открыто: 1",
+          openCountOther: "Открыто: {n}",
+          dismissMessage: "Скрыть сообщение",
+          openDocumentsLabel: "Открытые документы",
+          emptyTitle: "Нет открытых документов",
+          emptyDesc: "Выберите PDF, изображения или файлы текста/Markdown либо перетащите их в любую область этой панели. Всё остаётся локально в окне браузера.",
+          supportedFormatsLabel: "Поддерживаемые форматы",
+          zoom200: "Масштаб 200%",
+          fitWidth: "По ширине",
+          wrap: "Перенос",
+          openInNewTab: "Открыть в новой вкладке",
+          download: "Скачать",
+          pdfNotice: "Если встроенный предпросмотр PDF пуст или заблокирован:",
+          dropTitle: "Перетащите файлы, чтобы открыть",
+          pdfFallbackTitle: "Встроенный предпросмотр PDF недоступен",
+          pdfFallbackBody: "Эта веб-панель ограничила встроенный показ PDF для {name}. Используйте один из вариантов ниже, чтобы открыть или сохранить файл.",
+          closeTabNamed: "Закрыть {name}",
+          closeTabTitle: "Закрыть вкладку",
+          unnamedFile: "файл без имени",
+          untitledDoc: "Документ без названия",
+          errUnsupported: "Не поддерживается или не читается: {files}",
+          errOversized: "Текстовый файл превышает лимит 5 МБ: {files}"
+        }
+      };
+
+      var langPreference = "auto";
+      var currentLang = "en";
+      var lastStatusErrors = null;
 
       /** @type {Array<{id: string, key: string, name: string, size: number, type: string, kind: "pdf"|"image"|"text", badge: string, url: string, textContent: string|null, zoomed: boolean, wrapped: boolean, pdfError: boolean, element: HTMLElement|null}>} */
       var docs = [];
@@ -692,16 +1037,23 @@
       var pdfInput = document.getElementById("pdf-input");
       var fileInput = document.getElementById("file-input");
       var btnOpenPdf = document.getElementById("btn-open-pdf");
+      var labelOpenPdf = document.getElementById("label-open-pdf");
       var btnOpenFile = document.getElementById("btn-open-file");
+      var labelOpenFile = document.getElementById("label-open-file");
       var btnEmptyOpenPdf = document.getElementById("btn-empty-open-pdf");
       var btnEmptyOpenFile = document.getElementById("btn-empty-open-file");
       var btnClearAll = document.getElementById("btn-clear-all");
+      var labelClearAll = document.getElementById("label-clear-all");
       var docCount = document.getElementById("doc-count");
+      var langSelect = document.getElementById("lang-select");
       var statusBanner = document.getElementById("status-banner");
       var statusText = document.getElementById("status-text");
       var statusDismiss = document.getElementById("status-dismiss");
       var tabbar = document.getElementById("tabbar");
       var emptyState = document.getElementById("empty-state");
+      var emptyTitle = document.getElementById("empty-title");
+      var emptyDesc = document.getElementById("empty-desc");
+      var emptyFormats = document.getElementById("empty-formats");
       var docToolbar = document.getElementById("doc-toolbar");
       var activeTitle = document.getElementById("active-title");
       var activeSize = document.getElementById("active-size");
@@ -710,10 +1062,150 @@
       var linkOpenExternal = document.getElementById("link-open-external");
       var linkDownload = document.getElementById("link-download");
       var pdfNotice = document.getElementById("pdf-notice");
+      var pdfNoticeText = document.getElementById("pdf-notice-text");
       var noticeOpen = document.getElementById("notice-open");
       var noticeDownload = document.getElementById("notice-download");
       var viewerHost = document.getElementById("viewer-host");
       var dropOverlay = document.getElementById("drop-overlay");
+      var dropTitle = document.getElementById("drop-title");
+
+      function matchSupportedLang(tag) {
+        if (!tag || typeof tag !== "string") {
+          return null;
+        }
+        var lower = tag.trim().toLowerCase().replace(/_/g, "-");
+        if (!lower) {
+          return null;
+        }
+        for (var i = 0; i < SUPPORTED_LANGS.length; i += 1) {
+          if (SUPPORTED_LANGS[i].toLowerCase() === lower) {
+            return SUPPORTED_LANGS[i];
+          }
+        }
+        var base = lower.split("-")[0];
+        if (base === "zh") {
+          return "zh-CN";
+        }
+        if (base === "pt") {
+          return "pt-BR";
+        }
+        for (var j = 0; j < SUPPORTED_LANGS.length; j += 1) {
+          if (SUPPORTED_LANGS[j].toLowerCase() === base) {
+            return SUPPORTED_LANGS[j];
+          }
+        }
+        return null;
+      }
+
+      function detectBrowserLang() {
+        var list = [];
+        if (Array.isArray(navigator.languages)) {
+          list = list.concat(navigator.languages);
+        }
+        if (navigator.language) {
+          list.push(navigator.language);
+        }
+        for (var i = 0; i < list.length; i += 1) {
+          var matched = matchSupportedLang(list[i]);
+          if (matched) {
+            return matched;
+          }
+        }
+        return "en";
+      }
+
+      function loadLangPreference() {
+        try {
+          var stored = window.localStorage.getItem(LANG_STORAGE_KEY);
+          if (stored === "auto") {
+            return "auto";
+          }
+          var matched = matchSupportedLang(stored);
+          if (matched) {
+            return matched;
+          }
+        } catch (_err) {
+          // Ignore storage errors inside restricted sandboxes.
+        }
+        return "auto";
+      }
+
+      function saveLangPreference(pref) {
+        try {
+          window.localStorage.setItem(LANG_STORAGE_KEY, pref);
+        } catch (_err) {
+          // Ignore storage errors inside restricted sandboxes.
+        }
+      }
+
+      function t(key, vars) {
+        var dict = I18N[currentLang] || I18N.en;
+        var text = Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : I18N.en[key];
+        if (typeof text !== "string") {
+          return key;
+        }
+        if (vars) {
+          return text.replace(/\{(\w+)\}/g, function (_m, name) {
+            return Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : "";
+          });
+        }
+        return text;
+      }
+
+      function formatStatusErrors(errors) {
+        var messages = [];
+        if (errors.unsupported.length > 0) {
+          messages.push(t("errUnsupported", { files: errors.unsupported.join(", ") }));
+        }
+        if (errors.oversized.length > 0) {
+          messages.push(t("errOversized", { files: errors.oversized.join(", ") }));
+        }
+        return messages.join(" | ");
+      }
+
+      function applyLanguage() {
+        currentLang = langPreference === "auto" ? detectBrowserLang() : langPreference;
+        document.documentElement.lang = currentLang;
+        document.title = t("pageTitle");
+
+        labelOpenPdf.textContent = t("openPdf");
+        btnOpenPdf.title = t("openPdfTitle");
+        labelOpenFile.textContent = t("openFile");
+        btnOpenFile.title = t("openFileTitle");
+        labelClearAll.textContent = t("clearAll");
+        btnClearAll.title = t("clearAllTitle");
+
+        langSelect.value = langPreference;
+        langSelect.title = t("langLabel");
+        langSelect.setAttribute("aria-label", t("langLabel"));
+        var autoOption = langSelect.querySelector('option[value="auto"]');
+        if (autoOption) {
+          autoOption.textContent = t("langAuto");
+        }
+
+        statusDismiss.setAttribute("aria-label", t("dismissMessage"));
+        tabbar.setAttribute("aria-label", t("openDocumentsLabel"));
+
+        emptyTitle.textContent = t("emptyTitle");
+        emptyDesc.textContent = t("emptyDesc");
+        btnEmptyOpenPdf.textContent = t("openPdf");
+        btnEmptyOpenFile.textContent = t("openFile");
+        emptyFormats.setAttribute("aria-label", t("supportedFormatsLabel"));
+
+        btnToggleWrap.textContent = t("wrap");
+        linkOpenExternal.textContent = t("openInNewTab");
+        linkDownload.textContent = t("download");
+        pdfNoticeText.textContent = t("pdfNotice");
+        noticeOpen.textContent = t("openInNewTab");
+        noticeDownload.textContent = t("download");
+        dropTitle.textContent = t("dropTitle");
+
+        if (lastStatusErrors && !statusBanner.hidden) {
+          statusText.textContent = formatStatusErrors(lastStatusErrors);
+        }
+
+        render();
+      }
 
       function getExtension(filename) {
         var idx = filename.lastIndexOf(".");
@@ -795,6 +1287,7 @@
           window.clearTimeout(statusTimer);
           statusTimer = null;
         }
+        lastStatusErrors = null;
         statusBanner.hidden = true;
       }
 
@@ -829,10 +1322,10 @@
         box.className = "pdf-fallback";
 
         var heading = document.createElement("h3");
-        heading.textContent = "Embedded PDF preview unavailable";
+        heading.textContent = t("pdfFallbackTitle");
 
         var body = document.createElement("p");
-        body.textContent = "This webview restricted inline PDF rendering for " + doc.name + ". Use one of the options below to view or save it.";
+        body.textContent = t("pdfFallbackBody", { name: doc.name });
 
         var actions = document.createElement("div");
         actions.className = "empty-actions";
@@ -842,13 +1335,13 @@
         openLink.href = doc.url;
         openLink.target = "_blank";
         openLink.rel = "noopener noreferrer";
-        openLink.textContent = "Open in new tab";
+        openLink.textContent = t("openInNewTab");
 
         var downloadLink = document.createElement("a");
         downloadLink.className = "btn";
         downloadLink.href = doc.url;
         downloadLink.download = doc.name;
-        downloadLink.textContent = "Download";
+        downloadLink.textContent = t("download");
 
         actions.appendChild(openLink);
         actions.appendChild(downloadLink);
@@ -915,7 +1408,7 @@
         }
 
         if (doc.kind === "image") {
-          btnToggleZoom.textContent = doc.zoomed ? "Fit width" : "Zoom 200%";
+          btnToggleZoom.textContent = doc.zoomed ? t("fitWidth") : t("zoom200");
           btnToggleZoom.classList.toggle("active", doc.zoomed);
 
           var stage = document.createElement("div");
@@ -927,7 +1420,7 @@
           img.addEventListener("click", function () {
             doc.zoomed = !doc.zoomed;
             stage.classList.toggle("zoomed", doc.zoomed);
-            btnToggleZoom.textContent = doc.zoomed ? "Fit width" : "Zoom 200%";
+            btnToggleZoom.textContent = doc.zoomed ? t("fitWidth") : t("zoom200");
             btnToggleZoom.classList.toggle("active", doc.zoomed);
           });
 
@@ -950,7 +1443,7 @@
         }
 
         var count = docs.length;
-        docCount.textContent = count === 1 ? "1 open" : count + " open";
+        docCount.textContent = count === 1 ? t("openCountOne") : t("openCountOther", { n: count });
         btnClearAll.disabled = count === 0;
         tabbar.hidden = count === 0;
 
@@ -974,8 +1467,8 @@
           var closeBtn = document.createElement("button");
           closeBtn.type = "button";
           closeBtn.className = "tab-close";
-          closeBtn.setAttribute("aria-label", "Close " + doc.name);
-          closeBtn.title = "Close tab";
+          closeBtn.setAttribute("aria-label", t("closeTabNamed", { name: doc.name }));
+          closeBtn.title = t("closeTabTitle");
           closeBtn.textContent = "\u00d7";
           closeBtn.addEventListener("click", function (event) {
             event.stopPropagation();
@@ -1081,7 +1574,7 @@
         var pending = files.map(function (file) {
           var meta = classifyFile(file);
           if (!meta) {
-            unsupported.push(file.name || "unnamed file");
+            unsupported.push(file.name || t("unnamedFile"));
             return Promise.resolve();
           }
 
@@ -1094,7 +1587,7 @@
           }
 
           if (meta.kind === "text" && file.size > MAX_TEXT_BYTES) {
-            oversized.push(file.name || "unnamed file");
+            oversized.push(file.name || t("unnamedFile"));
             return Promise.resolve();
           }
 
@@ -1103,7 +1596,7 @@
           var doc = {
             id: docId,
             key: key,
-            name: file.name || "Untitled document",
+            name: file.name || t("untitledDoc"),
             size: file.size || 0,
             type: file.type || "",
             kind: meta.kind,
@@ -1123,7 +1616,7 @@
               lastAddedId = doc.id;
             }).catch(function () {
               revokeDoc(doc);
-              unsupported.push(file.name || "unnamed file");
+              unsupported.push(file.name || t("unnamedFile"));
             });
           }
 
@@ -1138,15 +1631,9 @@
           }
           render();
 
-          var messages = [];
-          if (unsupported.length > 0) {
-            messages.push("Unsupported or unreadable: " + unsupported.join(", "));
-          }
-          if (oversized.length > 0) {
-            messages.push("Text file exceeds 5 MB limit: " + oversized.join(", "));
-          }
-          if (messages.length > 0) {
-            showStatus(messages.join(" | "), true);
+          if (unsupported.length > 0 || oversized.length > 0) {
+            lastStatusErrors = { unsupported: unsupported, oversized: oversized };
+            showStatus(formatStatusErrors(lastStatusErrors), true);
           } else {
             hideStatus();
           }
@@ -1159,6 +1646,12 @@
       btnEmptyOpenFile.addEventListener("click", function () { fileInput.click(); });
       btnClearAll.addEventListener("click", clearAllDocs);
       statusDismiss.addEventListener("click", hideStatus);
+      langSelect.addEventListener("change", function () {
+        var val = langSelect.value;
+        langPreference = val === "auto" ? "auto" : (matchSupportedLang(val) || "auto");
+        saveLangPreference(langPreference);
+        applyLanguage();
+      });
 
       pdfInput.addEventListener("change", function () {
         addFiles(pdfInput.files);
@@ -1241,7 +1734,8 @@
 
       window.addEventListener("pagehide", clearAllDocs);
 
-      render();
+      langPreference = loadLangPreference();
+      applyLanguage();
     })();
   </script>
 </body>

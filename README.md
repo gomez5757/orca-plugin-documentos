@@ -19,6 +19,7 @@ Rebuilt for `1.0.0` as a pure **`sandboxed-ui`** plugin — **no Python, no PyMu
 - **Memory safe:** Every `URL.createObjectURL` handle is revoked when a tab is closed, cleared, or when the panel unloads.
 - **Native Orca theming:** Uses Orca CSS variables (`--orca-bg`, `--orca-fg`, `--orca-surface-elevated`, `--orca-border`) with automatic light/dark fallbacks.
 - **Zero permissions:** `capabilities: []` — everything stays strictly inside the sandboxed browser view.
+- **Multi-language UI (9 languages):** Built-in inline i18n with auto-detection and a compact language selector (`Auto` + `en`, `zh-CN`, `es`, `ja`, `ko`, `pt-BR`, `de`, `fr`, `ru`), saved locally in `localStorage`.
 
 ## Files
 
