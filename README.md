@@ -1,5 +1,7 @@
 # Document Viewer (`documentos`)
 
+[English](README.md) · [简体中文](README.zh-CN.md)
+
 Standalone, offline-first document viewer plugin for [Orca](https://github.com/stablyai/orca)'s right sidebar.
 
 Rebuilt for `1.0.0` as a pure **`sandboxed-ui`** plugin — **no Python, no PyMuPDF, no `abrir.py`, no shell calls, and zero external dependencies or CDNs.**

@@ -6,7 +6,7 @@
   "repository": "https://github.com/gomez5757/orca-plugin-documentos",
   "id": "documentos",
   "name": "Document Viewer",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Open and view multiple PDF documents side-by-side as tabs directly in Orca's right sidebar. No external dependencies required.",
   "engines": {
     "orca": ">=1.4.300"
