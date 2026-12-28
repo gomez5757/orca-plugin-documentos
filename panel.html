@@ -1302,9 +1302,9 @@
         return null;
       }
 
-      function buildFileKey(file) {
-        return [file.name || "", file.size || 0, file.lastModified || 0].join("::");
-      }
+      // File identity avoids collisions between unrelated paths with identical metadata.
+      let batchGeneration = 0;
+      const pendingFiles = new WeakSet();
 
       function revokeDoc(doc) {
         if (doc.url) {
@@ -1555,6 +1555,7 @@
       }
 
       function clearAllDocs() {
+        batchGeneration++;
         while (docs.length > 0) {
           revokeDoc(docs.pop());
         }
@@ -1568,6 +1569,7 @@
           return;
         }
 
+        var generation = batchGeneration;
         var files = Array.prototype.slice.call(fileList);
         var unsupported = [];
         var oversized = [];
@@ -1580,7 +1582,8 @@
             return Promise.resolve();
           }
 
-          var key = buildFileKey(file);
+          if (pendingFiles.has(file)) return Promise.resolve();
+          var key = file;
           for (var i = 0; i < docs.length; i += 1) {
             if (docs[i].key === key) {
               lastAddedId = docs[i].id;
@@ -1612,14 +1615,16 @@
           };
 
           if (meta.kind === "text") {
+            pendingFiles.add(file);
             return file.text().then(function (content) {
+              if (generation !== batchGeneration) { revokeDoc(doc); return; }
               doc.textContent = content;
               docs.push(doc);
               lastAddedId = doc.id;
             }).catch(function () {
               revokeDoc(doc);
               unsupported.push(file.name || t("unnamedFile"));
-            });
+            }).finally(function () { pendingFiles.delete(file); });
           }
 
           docs.push(doc);
@@ -1628,6 +1633,7 @@
         });
 
         Promise.all(pending).then(function () {
+          if (generation !== batchGeneration) return;
           if (lastAddedId !== null) {
             activeId = lastAddedId;
           }
